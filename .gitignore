@@ -1,0 +1,13 @@
+# Environment variables - never upload secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Debug logs
+npm-debug.log*
