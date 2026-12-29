@@ -207,16 +207,26 @@ function App() {
 
         if (error) throw error
 
-        const formattedJobs: Job[] = (data || []).map((job) => ({
-          id: job.id,
-          title: job.title,
-          description: job.description,
-          category: job.category,
-          location: job.location,
-          salary: job.salary,
-          type: job.work_type,
-          source: 'employer',
-        }))
+        const formattedJobs: Job[] = (data || []).map(
+  (job: {
+    id: string
+    title: string
+    description: string
+    category: string
+    location: string
+    salary: string
+    work_type: string
+  }): Job => ({
+    id: job.id,
+    title: job.title,
+    description: job.description,
+    category: job.category,
+    location: job.location,
+    salary: job.salary,
+    type: job.work_type,
+    source: 'employer',
+  })
+)
 
         if (isMounted) {
           setEmployerJobs(formattedJobs)
