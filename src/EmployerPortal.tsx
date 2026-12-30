@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { supabase } from './supabase'
+import AdminDashboard from './AdminDashboard'
 
 type EmployerProfile = {
   business_name: string
@@ -149,6 +150,10 @@ function EmployerPortal() {
   const [profile, setProfile] = useState<EmployerProfile | null>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   const [applications, setApplications] = useState<Application[]>([])
+
+  // Admin dashboard access
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [showAdminDashboard, setShowAdminDashboard] = useState(false)
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -312,11 +317,14 @@ function EmployerPortal() {
     }
   }
 
+  // Employer login and administrator permission check
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
     setMessage('')
     setLoading(true)
+    setIsAdmin(false)
+    setShowAdminDashboard(false)
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -331,10 +339,25 @@ function EmployerPortal() {
 
       if (!loaded) {
         await supabase.auth.signOut()
-      } else {
-        await loadEmployerJobs(data.user.id)
-        setMessage('Welcome to your employer dashboard!')
+        setIsAdmin(false)
+        setProfile(null)
+        return
       }
+
+      // Supabase checks whether this signed-in account is an administrator.
+      const { data: adminResult, error: adminError } =
+        await supabase.rpc('is_part_timers_admin')
+
+      if (adminError) {
+        console.error('Admin permission check failed:', adminError.message)
+        setIsAdmin(false)
+      } else {
+        setIsAdmin(adminResult === true)
+      }
+
+      await loadEmployerJobs(data.user.id)
+
+      setMessage('Welcome to your employer dashboard!')
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Login failed.'
@@ -670,12 +693,10 @@ function EmployerPortal() {
 
       if (error) throw error
 
-      // Remove the deleted job from the dashboard.
       setJobs((previous) =>
         previous.filter((item) => item.id !== data.id)
       )
 
-      // Remove applications belonging to the deleted job.
       setApplications((previous) =>
         previous.filter((item) => item.job_id !== data.id)
       )
@@ -762,6 +783,8 @@ function EmployerPortal() {
       setEditingJobId('')
       setEditForm(emptyJobForm)
       setPassword('')
+      setIsAdmin(false)
+      setShowAdminDashboard(false)
       setMessage('You have signed out successfully.')
     }
 
@@ -785,6 +808,15 @@ function EmployerPortal() {
     color: '#ffffff',
     cursor: 'pointer',
     fontWeight: 600,
+  }
+
+  // Show the admin dashboard only after a successful admin permission check.
+  if (showAdminDashboard && isAdmin) {
+    return (
+      <AdminDashboard
+        onBack={() => setShowAdminDashboard(false)}
+      />
+    )
   }
 
   return (
@@ -819,6 +851,38 @@ function EmployerPortal() {
             <p><strong>Location:</strong> {profile.location}</p>
             <p><strong>Business Type:</strong> {profile.business_type}</p>
           </div>
+
+          {/* Admin button is displayed only for verified administrators. */}
+          {isAdmin && (
+            <div
+              style={{
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                borderRadius: '10px',
+                padding: '18px',
+                marginBottom: '25px',
+              }}
+            >
+              <h3 style={{ color: '#1d4ed8', marginTop: 0 }}>
+                PART-TIMERS Administration
+              </h3>
+
+              <p>
+                Manage workers, employers, jobs and applications.
+              </p>
+
+              <button
+                type="button"
+                style={{
+                  ...buttonStyle,
+                  background: '#1d4ed8',
+                }}
+                onClick={() => setShowAdminDashboard(true)}
+              >
+                Open Admin Dashboard →
+              </button>
+            </div>
+          )}
 
           <h3>Post a New Job</h3>
 
